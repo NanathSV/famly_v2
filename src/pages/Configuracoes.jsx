@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Pencil, Plus, RotateCcw, Tag, Trash2, X } from 'lucide-react';
+import { Check, Cloud, Pencil, Plus, RotateCcw, Tag, Trash2, X } from 'lucide-react';
 import RegraDivisaoSelector from '../components/RegraDivisaoSelector';
 import { Avatar, Botao, Campo, Chip, Painel, SecaoTitulo, Segmented, classeInput } from '../components/ui';
 import { useFinance } from '../context/FinanceContext';
@@ -13,6 +13,7 @@ export default function Configuracoes() {
     rendas,
     categorias,
     proporcaoRenda,
+    statusNuvem,
     adicionarRenda,
     atualizarRenda,
     alternarRendaAtiva,
@@ -21,6 +22,7 @@ export default function Configuracoes() {
     atualizarCategoria,
     excluirCategoria,
     resetarDados,
+    forcarSincronizacaoNuvem,
   } = useFinance();
 
   // Rendas
@@ -93,118 +95,141 @@ export default function Configuracoes() {
     <div className="space-y-7">
       <div>
         <h1 className="text-2xl font-extrabold text-[#1E1B18]">Configurações</h1>
-        <p className="text-sm text-stone-600">Rendas do casal, categorias personalizadas, divisão e sistema</p>
+        <p className="text-sm text-stone-600">Sincronização na nuvem, rendas do casal, categorias e divisão</p>
       </div>
+
+      {/* Seção 0: Sincronização na nuvem */}
+      <section>
+        <SecaoTitulo titulo="Sincronização na nuvem (Supabase)" />
+        <Painel corBarra={statusNuvem?.estado === 'sincronizado' ? 'verde' : 'amarelo'} tituloJanela="Cloud_Sync.sys">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <Cloud size={18} className="mt-0.5 shrink-0 text-[#1E1B18]" />
+              <div>
+                <p className="text-sm font-extrabold text-[#1E1B18]">
+                  Status: {statusNuvem?.estado === 'sincronizado' ? 'Conectado' : 'Atenção'}
+                </p>
+                <p className="text-xs text-stone-700">{statusNuvem?.mensagem ?? 'Verificando conexão...'}</p>
+              </div>
+            </div>
+            <Botao tamanho="sm" onClick={() => forcarSincronizacaoNuvem?.()}>
+              Enviar dados deste aparelho para a nuvem
+            </Botao>
+          </div>
+        </Painel>
+      </section>
 
       {/* Seção 1: Rendas */}
       <section className="space-y-4">
         <SecaoTitulo titulo="Rendas mensais do casal" />
         <div className="grid gap-4 sm:grid-cols-2">
-          {pessoas.map((pessoa) => {
-            const rendasPessoa = rendas.filter((r) => r.pessoaId === pessoa.id);
-            const totalAtivo = pessoa.id === 'nathalia' ? proporcaoRenda.rendaNathalia : proporcaoRenda.rendaAlisson;
-            const pct = pessoa.id === 'nathalia' ? proporcaoRenda.nathalia : proporcaoRenda.alisson;
+          {pessoas
+            .filter((p) => p.id !== 'familia')
+            .map((pessoa) => {
+              const rendasPessoa = rendas.filter((r) => r.pessoaId === pessoa.id);
+              const totalAtivo = pessoa.id === 'nathalia' ? proporcaoRenda.rendaNathalia : proporcaoRenda.rendaAlisson;
+              const pct = pessoa.id === 'nathalia' ? proporcaoRenda.nathalia : proporcaoRenda.alisson;
 
-            return (
-              <Painel
-                key={pessoa.id}
-                corBarra={pessoa.id === 'nathalia' ? 'rosa' : 'lilas'}
-                tituloJanela={`Renda_${pessoa.nome}.dat`}
-                className="space-y-3"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <Avatar pessoaId={pessoa.id} />
-                    <div>
-                      <p className="font-extrabold text-[#1E1B18]">{pessoa.nome}</p>
-                      <p className="text-xs text-stone-600">
-                        Peso na renda: <strong>{formatarPercentual(pct)}</strong>
-                      </p>
+              return (
+                <Painel
+                  key={pessoa.id}
+                  corBarra={pessoa.id === 'nathalia' ? 'rosa' : 'lilas'}
+                  tituloJanela={`Renda_${pessoa.nome}.dat`}
+                  className="space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <Avatar pessoaId={pessoa.id} />
+                      <div>
+                        <p className="font-extrabold text-[#1E1B18]">{pessoa.nome}</p>
+                        <p className="text-xs text-stone-600">
+                          Peso na renda: <strong>{formatarPercentual(pct)}</strong>
+                        </p>
+                      </div>
                     </div>
+                    <span className="text-sm font-extrabold tabular-nums text-[#1E1B18]">{formatarBRL(totalAtivo)}</span>
                   </div>
-                  <span className="text-sm font-extrabold tabular-nums text-[#1E1B18]">{formatarBRL(totalAtivo)}</span>
-                </div>
 
-                <ul className="divide-y divide-[#1E1B18]/15 border-t-2 border-[#1E1B18]/15 pt-2">
-                  {rendasPessoa.map((r) => {
-                    const editando = rendaEditandoId === r.id;
-                    return (
-                      <li key={r.id} className="py-2 text-sm">
-                        {editando ? (
-                          <div className="space-y-2 rounded-lg border-[1.5px] border-[#1E1B18] bg-[#F3EFE6] p-2">
-                            <input
-                              className={classeInput}
-                              value={formEdicaoRenda.descricao}
-                              onChange={(e) => setFormEdicaoRenda((f) => ({ ...f, descricao: e.target.value }))}
-                              placeholder="Descrição"
-                            />
-                            <div className="flex items-center gap-1.5">
+                  <ul className="divide-y divide-[#1E1B18]/15 border-t-2 border-[#1E1B18]/15 pt-2">
+                    {rendasPessoa.map((r) => {
+                      const editando = rendaEditandoId === r.id;
+                      return (
+                        <li key={r.id} className="py-2 text-sm">
+                          {editando ? (
+                            <div className="space-y-2 rounded-lg border-[1.5px] border-[#1E1B18] bg-[#F3EFE6] p-2">
                               <input
                                 className={classeInput}
-                                inputMode="decimal"
-                                value={formEdicaoRenda.valor}
-                                onChange={(e) => setFormEdicaoRenda((f) => ({ ...f, valor: e.target.value }))}
-                                placeholder="0,00"
+                                value={formEdicaoRenda.descricao}
+                                onChange={(e) => setFormEdicaoRenda((f) => ({ ...f, descricao: e.target.value }))}
+                                placeholder="Descrição"
                               />
-                              <button
-                                type="button"
-                                onClick={() => salvarEdicaoRenda(r.id)}
-                                className="rounded-lg border-2 border-[#1E1B18] bg-[#BBF7D0] p-2 text-[#1E1B18] shadow-[1.5px_1.5px_0_#1E1B18]"
-                                title="Salvar"
-                              >
-                                <Check size={15} />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setRendaEditandoId(null)}
-                                className="rounded-lg border-2 border-[#1E1B18] bg-[#FFFDF9] p-2 text-[#1E1B18] shadow-[1.5px_1.5px_0_#1E1B18]"
-                                title="Cancelar"
-                              >
-                                <X size={15} />
-                              </button>
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  className={classeInput}
+                                  inputMode="decimal"
+                                  value={formEdicaoRenda.valor}
+                                  onChange={(e) => setFormEdicaoRenda((f) => ({ ...f, valor: e.target.value }))}
+                                  placeholder="0,00"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => salvarEdicaoRenda(r.id)}
+                                  className="rounded-lg border-2 border-[#1E1B18] bg-[#BBF7D0] p-2 text-[#1E1B18] shadow-[1.5px_1.5px_0_#1E1B18]"
+                                  title="Salvar"
+                                >
+                                  <Check size={15} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setRendaEditandoId(null)}
+                                  className="rounded-lg border-2 border-[#1E1B18] bg-[#FFFDF9] p-2 text-[#1E1B18] shadow-[1.5px_1.5px_0_#1E1B18]"
+                                  title="Cancelar"
+                                >
+                                  <X size={15} />
+                                </button>
+                              </div>
                             </div>
-                          </div>
-                        ) : (
-                          <div className="flex items-center justify-between gap-2">
-                            <label className="flex cursor-pointer items-center gap-2">
-                              <input
-                                type="checkbox"
-                                checked={r.ativa !== false}
-                                onChange={() => alternarRendaAtiva(r.id)}
-                                className="h-4 w-4 rounded border-2 border-[#1E1B18]"
-                              />
-                              <span className={r.ativa !== false ? 'font-bold text-[#1E1B18]' : 'text-stone-400 line-through'}>
-                                {r.descricao}
-                              </span>
-                            </label>
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-extrabold tabular-nums text-[#1E1B18]">{formatarBRL(r.valor)}</span>
-                              <button
-                                type="button"
-                                onClick={() => iniciarEdicaoRenda(r)}
-                                className="rounded-md border-[1.5px] border-[#1E1B18] bg-[#FFFDF9] p-1 text-[#1E1B18] hover:bg-[#FDE68A]"
-                                title="Editar renda"
-                              >
-                                <Pencil size={13} />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => excluirRenda(r.id)}
-                                className="rounded-md border-[1.5px] border-[#1E1B18] bg-[#FFFDF9] p-1 text-[#1E1B18] hover:bg-[#FDA4AF]"
-                                title="Excluir renda"
-                              >
-                                <Trash2 size={13} />
-                              </button>
+                          ) : (
+                            <div className="flex items-center justify-between gap-2">
+                              <label className="flex cursor-pointer items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={r.ativa !== false}
+                                  onChange={() => alternarRendaAtiva(r.id)}
+                                  className="h-4 w-4 rounded border-2 border-[#1E1B18]"
+                                />
+                                <span className={r.ativa !== false ? 'font-bold text-[#1E1B18]' : 'text-stone-400 line-through'}>
+                                  {r.descricao}
+                                </span>
+                              </label>
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-extrabold tabular-nums text-[#1E1B18]">{formatarBRL(r.valor)}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => iniciarEdicaoRenda(r)}
+                                  className="rounded-md border-[1.5px] border-[#1E1B18] bg-[#FFFDF9] p-1 text-[#1E1B18] hover:bg-[#FDE68A]"
+                                  title="Editar renda"
+                                >
+                                  <Pencil size={13} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => excluirRenda(r.id)}
+                                  className="rounded-md border-[1.5px] border-[#1E1B18] bg-[#FFFDF9] p-1 text-[#1E1B18] hover:bg-[#FDA4AF]"
+                                  title="Excluir renda"
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              </div>
                             </div>
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </Painel>
-            );
-          })}
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </Painel>
+              );
+            })}
         </div>
 
         <Painel corBarra="amarelo" tituloJanela="Nova_Renda.exe">
