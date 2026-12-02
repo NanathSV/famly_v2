@@ -5,10 +5,15 @@ import { useFinance } from '../context/FinanceContext';
 import { formatarBRL, formatarData, formatarPercentual, nomeDoMes } from '../utils/calculations';
 
 export default function Acerto() {
-  const { acertoMes, lancamentosDoMes, mesSelecionado, getCategoria, quitarAcerto, reabrirAcerto } = useFinance();
+  const { acertoMes, lancamentosDoMes, mesSelecionado, getCategoria, getPessoa, quitarAcerto, reabrirAcerto } = useFinance();
   const { totalCasa, quantidadeLancamentos, percentuais, pago, devido, transferencia, mensagem, quitado, quitadoEm, desatualizado } = acertoMes;
 
-  const gastosCasaPagos = lancamentosDoMes.filter((l) => l.pertenceCasa === true && l.status === 'Pago');
+  const gastosCasaPagos = lancamentosDoMes.filter(
+    (l) => l.pertenceCasa === true && l.status === 'Pago' && l.pagoPor !== 'familia'
+  );
+  const qtdPagosJuntos = lancamentosDoMes.filter(
+    (l) => l.pertenceCasa === true && l.status === 'Pago' && l.pagoPor === 'familia'
+  ).length;
 
   return (
     <div className="space-y-7">
@@ -95,8 +100,13 @@ export default function Acerto() {
 
       <section>
         <SecaoTitulo titulo="Gastos da casa incluídos neste cálculo" />
+        {qtdPagosJuntos > 0 && (
+          <p className="mb-2 text-xs text-slate-600">
+            * {qtdPagosJuntos} gasto(s) da casa pago(s) por <strong>Nat e Ali</strong> não entram no acerto individual.
+          </p>
+        )}
         {gastosCasaPagos.length === 0 ? (
-          <p className="rounded-2xl bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200">Nenhum gasto da casa foi pago neste mês ainda.</p>
+          <p className="rounded-2xl bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200">Nenhum gasto da casa foi pago individualmente neste mês ainda.</p>
         ) : (
           <ul className="divide-y divide-slate-100 rounded-2xl bg-white ring-1 ring-slate-200">
             {gastosCasaPagos.map((item) => {
@@ -105,7 +115,9 @@ export default function Acerto() {
                 <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-3">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold text-slate-900">{cat?.emoji} {item.descricao}</p>
-                    <p className="text-xs text-slate-500">{formatarData(item.data)} • Pago por <strong className="capitalize">{item.pagoPor}</strong></p>
+                    <p className="text-xs text-slate-500">
+                      {formatarData(item.data)} • Pago por <strong>{getPessoa(item.pagoPor)?.nome?.trim() ?? item.pagoPor}</strong>
+                    </p>
                   </div>
                   <span className="text-sm font-bold tabular-nums text-slate-900">{formatarBRL(item.valor)}</span>
                 </li>
