@@ -171,4 +171,98 @@ export function EstadoVazio({ icone: Icone, titulo, texto, acao }) {
   return (
     <div className="flex flex-col items-center rounded-xl border-2 border-[#1E1B18] bg-[#FFFDF9] px-6 py-12 text-center shadow-[4px_4px_0_#1E1B18]">
       {Icone && (
-        <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg border-2 border-[#1E1B18]
+        <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg border-2 border-[#1E1B18] bg-[#FDE68A] text-[#1E1B18] shadow-[2px_2px_0_#1E1B18]">
+          <Icone size={22} aria-hidden="true" />
+        </span>
+      )}
+      <h2 className="text-lg font-extrabold text-[#1E1B18]">{titulo}</h2>
+      {texto && <p className="mt-1 max-w-xs text-sm text-stone-600">{texto}</p>}
+      {acao && <div className="mt-5">{acao}</div>}
+    </div>
+  );
+}
+
+const CORES_BARRA_JANELA = {
+  lilas: 'bg-[#DDD6FE]',
+  rosa: 'bg-[#FBCFE8]',
+  azul: 'bg-[#BAE6FD]',
+  amarelo: 'bg-[#FDE68A]',
+  verde: 'bg-[#BBF7D0]',
+};
+
+export function Painel({ children, className = '', corBarra = 'lilas', tituloJanela }) {
+  return (
+    <section
+      className={`overflow-hidden rounded-xl border-2 border-[#1E1B18] bg-[#FFFDF9] shadow-[4px_4px_0_#1E1B18] ${className}`}
+    >
+      <div
+        className={`flex items-center justify-between border-b-2 border-[#1E1B18] px-3 py-1.5 ${
+          CORES_BARRA_JANELA[corBarra] ?? CORES_BARRA_JANELA.lilas
+        }`}
+      >
+        <div className="flex items-center gap-1.5" aria-hidden="true">
+          <span className="h-2.5 w-2.5 rounded-full border-[1.5px] border-[#1E1B18] bg-[#FDA4AF]" />
+          <span className="h-2.5 w-2.5 rounded-full border-[1.5px] border-[#1E1B18] bg-[#FDE68A]" />
+          <span className="h-2.5 w-2.5 rounded-full border-[1.5px] border-[#1E1B18] bg-[#86EFAC]" />
+        </div>
+        {tituloJanela && (
+          <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#1E1B18]">
+            {tituloJanela}
+          </span>
+        )}
+        <div className="flex items-center gap-1 font-mono text-[10px] font-bold text-[#1E1B18]" aria-hidden="true">
+          <span className="inline-flex h-4 w-4 items-center justify-center rounded-[3px] border border-[#1E1B18] bg-[#FFFDF9]">
+            _
+          </span>
+          <span className="inline-flex h-4 w-4 items-center justify-center rounded-[3px] border border-[#1E1B18] bg-[#FFFDF9]">
+            ×
+          </span>
+        </div>
+      </div>
+      <div className="p-4">{children}</div>
+    </section>
+  );
+}
+
+export function Sheet({ aberto, aoFechar, titulo, children }) {
+  useEffect(() => {
+    if (!aberto) return undefined;
+    const aoTeclar = (e) => e.key === 'Escape' && aoFechar();
+    document.addEventListener('keydown', aoTeclar);
+    const overflowAnterior = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', aoTeclar);
+      document.body.style.overflow = overflowAnterior;
+    };
+  }, [aberto, aoFechar]);
+
+  if (!aberto) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center">
+      <div className="absolute inset-0 bg-[#1E1B18]/45 backdrop-blur-[1px]" onClick={aoFechar} aria-hidden="true" />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={titulo}
+        className="relative max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl border-2 border-[#1E1B18] bg-[#FFFDF9] pb-[env(safe-area-inset-bottom)] shadow-[6px_6px_0_#1E1B18] md:max-w-lg md:rounded-2xl"
+      >
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b-2 border-[#1E1B18] bg-[#FDE68A] px-5 py-3">
+          <div className="flex items-center gap-2">
+            <span className="h-3 w-3 rounded-full border-[1.5px] border-[#1E1B18] bg-[#FDA4AF]" aria-hidden="true" />
+            <h2 className="font-mono text-base font-extrabold uppercase tracking-wide text-[#1E1B18]">{titulo}</h2>
+          </div>
+          <button
+            type="button"
+            onClick={aoFechar}
+            className="flex h-7 w-7 items-center justify-center rounded-md border-2 border-[#1E1B18] bg-[#FFFDF9] text-[#1E1B18] shadow-[2px_2px_0_#1E1B18] hover:bg-[#FDA4AF]"
+            aria-label="Fechar"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="px-5 py-5">{children}</div>
+      </div>
+    </div>
+  );
+}
