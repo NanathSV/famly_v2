@@ -3,6 +3,7 @@ import { AlertTriangle, Camera, Check, Clock, FileText, Pencil, Plus, RefreshCw,
 import LancamentoForm from '../components/LancamentoForm';
 import { Avatar, Botao, Campo, Chip, EstadoVazio, Painel, Segmented, Sheet, classeInput } from '../components/ui';
 import { useFinance } from '../context/FinanceContext';
+import { FORMAS_PAGAMENTO } from '../data/mockData';
 import { formatarBRL, formatarData, hojeISO, mesKeyDe, nomeDoMes, parseBRL, somarValores } from '../utils/calculations';
 
 const FILTROS = [
@@ -10,6 +11,7 @@ const FILTROS = [
   { id: 'casa', rotulo: 'Casa' },
   { id: 'nathalia', rotulo: 'Nathalia' },
   { id: 'alisson', rotulo: 'Alisson' },
+  { id: 'familia', rotulo: 'Nat e Ali' },
   { id: 'pendentes', rotulo: 'Pendentes' },
 ];
 
@@ -70,6 +72,7 @@ export default function Lancamentos() {
       if (filtro === 'casa') return item.pertenceCasa === true;
       if (filtro === 'nathalia') return item.pagoPor === 'nathalia';
       if (filtro === 'alisson') return item.pagoPor === 'alisson';
+      if (filtro === 'familia') return item.pagoPor === 'familia';
       if (filtro === 'pendentes') return item.status !== 'Pago';
       return true;
     });
@@ -433,7 +436,7 @@ export default function Lancamentos() {
 }
 
 function ContaRecorrenteForm({ inicial, perfilAtivo, aoSalvar, aoExcluir, aoCancelar }) {
-  const { categorias } = useFinance();
+  const { categorias, pessoas } = useFinance();
   const [descricao, setDescricao] = useState(inicial?.descricao ?? '');
   const [valorStr, setValorStr] = useState(inicial?.valor ? String(inicial.valor).replace('.', ',') : '');
   const [diaVencimento, setDiaVencimento] = useState(String(inicial?.diaVencimento ?? 10));
@@ -515,26 +518,21 @@ function ContaRecorrenteForm({ inicial, perfilAtivo, aoSalvar, aoExcluir, aoCanc
         </select>
       </Campo>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Campo rotulo="Quem costuma pagar">
           <Segmented
             rotulo="Quem costuma pagar"
             valor={pagoPor}
             aoMudar={setPagoPor}
-            opcoes={[
-              { valor: 'nathalia', rotulo: 'Nathalia' },
-              { valor: 'alisson', rotulo: 'Alisson' },
-            ]}
+            opcoes={pessoas.map((p) => ({ valor: p.id, rotulo: p.nome.trim() }))}
           />
         </Campo>
 
         <Campo rotulo="Forma de pagamento" htmlFor="rec-forma">
           <select id="rec-forma" className={classeInput} value={formaPagamento} onChange={(e) => setFormaPagamento(e.target.value)}>
-            <option value="Pix">Pix</option>
-            <option value="Cartão de Crédito">Cartão de Crédito</option>
-            <option value="Débito">Débito</option>
-            <option value="Boleto">Boleto</option>
-            <option value="Débito Automático">Débito Automático</option>
+            {FORMAS_PAGAMENTO.map((forma) => (
+              <option key={forma} value={forma}>{forma.trim()}</option>
+            ))}
           </select>
         </Campo>
       </div>
