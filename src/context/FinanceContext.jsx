@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { criarEstadoInicial } from '../data/mockData';
 import { supabase } from '../lib/supabase';
 import {
@@ -29,6 +29,13 @@ function criarEstadoDeFabrica() {
   return { ...criarEstadoInicial(), perfilAtivo: 'nathalia', mesSelecionado: mesKeyHoje() };
 }
 
+function mesclarPessoasPadrao(pessoasSalvas = []) {
+  const fabrica = criarEstadoDeFabrica().pessoas;
+  const idsSalvos = new Set(pessoasSalvas.map((p) => p.id));
+  const novas = fabrica.filter((p) => !idsSalvos.has(p.id));
+  return [...pessoasSalvas, ...novas];
+}
+
 function validarDados(dados) {
   return (
     typeof dados === 'object' &&
@@ -46,7 +53,12 @@ function carregarEstadoInicial() {
     if (!bruto) return fabrica;
     const salvo = JSON.parse(bruto);
     if (salvo?.versao !== SCHEMA_VERSION || !validarDados(salvo.dados)) return fabrica;
-    return { ...fabrica, ...salvo.dados, mesSelecionado: mesKeyHoje() };
+    return {
+      ...fabrica,
+      ...salvo.dados,
+      pessoas: mesclarPessoasPadrao(salvo.dados.pessoas),
+      mesSelecionado: mesKeyHoje(),
+    };
   } catch {
     return fabrica;
   }
@@ -157,6 +169,7 @@ function reducer(state, { type, payload }) {
       return {
         ...state,
         ...payload,
+        pessoas: mesclarPessoasPadrao(payload.pessoas),
         perfilAtivo: state.perfilAtivo,
         mesSelecionado: state.mesSelecionado,
       };
@@ -344,8 +357,35 @@ const FinanceContext = createContext(null);
 
 export function FinanceProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, undefined, carregarEstadoInicial);
+  const [statusNuvem, setStatusNuvem] = useState(() =>
+    supabase
+      ? { estado: 'conectando', mensagem: 'Conectando ao Supabase...' }
+      : { estado: 'offline', mensagem: 'Chaves VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY ausentes no build da Vercel.' }
+  );
   const prontoParaNuvem = useRef(false);
   const ignorarProximoEnvio = useRef(false);
+
+  const enviarParaNuvem = useCallback(async (estadoAlvo) => {
+    if (!supabase) {
+      setStatusNuvem({ estado: 'offline', mensagem: 'Chaves VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY ausentes no build da Vercel.' });
+      return false;
+    }
+    try {
+      const dados = extrairDadosPersistiveis(estadoAlvo);
+      const { error } = await supabase
+        .from('app_state')
+        .upsert({ id: 1, dados, updated_at: new Date().toISOString() });
+      if (error) {
+        setStatusNuvem({ estado: 'erro', mensagem: `Erro ao gravar no Supabase: ${error.message}` });
+        return false;
+      }
+      setStatusNuvem({ estado: 'sincronizado', mensagem: `Sincronizado às ${new Date().toLocaleTimeString('pt-BR')}` });
+      return true;
+    } catch (err) {
+      setStatusNuvem({ estado: 'erro', mensagem: `Falha de rede: ${err.message}` });
+      return false;
+    }
+  }, []);
 
   useEffect(() => {
     if (!supabase) {
@@ -365,15 +405,17 @@ export function FinanceProvider({ children }) {
 
         if (!ativo) return;
 
-        if (!error && data?.dados && validarDados(data.dados)) {
+        if (error) {
+          setStatusNuvem({ estado: 'erro', mensagem: `Erro ao ler banco: ${error.message}` });
+        } else if (data?.dados && validarDados(data.dados)) {
           ignorarProximoEnvio.current = true;
           dispatch({ type: ACOES.SYNC_NUVEM, payload: data.dados });
-        } else if (!error && !data) {
-          const iniciais = extrairDadosPersistiveis(state);
-          await supabase.from('app_state').upsert({ id: 1, dados: iniciais, updated_at: new Date().toISOString() });
+          setStatusNuvem({ estado: 'sincronizado', mensagem: `Conectado • carregado às ${new Date().toLocaleTimeString('pt-BR')}` });
+        } else {
+          setStatusNuvem({ estado: 'sincronizado', mensagem: 'Conectado • pronto para salvar suas alterações' });
         }
       } catch (err) {
-        console.error('Erro ao conectar Supabase:', err);
+        if (ativo) setStatusNuvem({ estado: 'erro', mensagem: `Erro de conexão: ${err.message}` });
       } finally {
         if (ativo) prontoParaNuvem.current = true;
       }
@@ -391,6 +433,7 @@ export function FinanceProvider({ children }) {
           if (novosDados && validarDados(novosDados)) {
             ignorarProximoEnvio.current = true;
             dispatch({ type: ACOES.SYNC_NUVEM, payload: novosDados });
+            setStatusNuvem({ estado: 'sincronizado', mensagem: `Atualizado da nuvem às ${new Date().toLocaleTimeString('pt-BR')}` });
           }
         }
       )
@@ -411,19 +454,12 @@ export function FinanceProvider({ children }) {
       return;
     }
 
-    const timer = setTimeout(async () => {
-      try {
-        const dados = extrairDadosPersistiveis(state);
-        await supabase
-          .from('app_state')
-          .upsert({ id: 1, dados, updated_at: new Date().toISOString() });
-      } catch (err) {
-        console.error('Erro ao salvar no Supabase:', err);
-      }
+    const timer = setTimeout(() => {
+      enviarParaNuvem(state);
     }, 350);
 
     return () => clearTimeout(timer);
-  }, [state]);
+  }, [state, enviarParaNuvem]);
 
   const hoje = hojeISO();
 
@@ -523,8 +559,9 @@ export function FinanceProvider({ children }) {
       alternarTarefa: (metaId, tarefaId) => dispatch({ type: ACOES.TAREFA_TOGGLE, payload: { metaId, tarefaId } }),
       removerTarefa: (metaId, tarefaId) => dispatch({ type: ACOES.TAREFA_DELETE, payload: { metaId, tarefaId } }),
       resetarDados: () => dispatch({ type: ACOES.RESETAR }),
+      forcarSincronizacaoNuvem: () => enviarParaNuvem(state),
     }),
-    []
+    [enviarParaNuvem, state]
   );
 
   const getCategoria = useCallback((id) => state.categorias.find((c) => c.id === id) ?? null, [state.categorias]);
@@ -538,8 +575,8 @@ export function FinanceProvider({ children }) {
   );
 
   const value = useMemo(
-    () => ({ ...state, ...derivados, ...acoes, getCategoria, getPessoa, simularMeta }),
-    [state, derivados, acoes, getCategoria, getPessoa, simularMeta]
+    () => ({ ...state, ...derivados, ...acoes, statusNuvem, getCategoria, getPessoa, simularMeta }),
+    [state, derivados, acoes, statusNuvem, getCategoria, getPessoa, simularMeta]
   );
 
   return <FinanceContext.Provider value={value}>{children}</FinanceContext.Provider>;
