@@ -51,13 +51,15 @@ function SeletorDeMes() {
 
 function SeletorDePerfil() {
   const { pessoas, perfilAtivo, setPerfilAtivo } = useFinance();
+  const perfisIndividuais = pessoas.filter((p) => p.id !== 'familia');
+
   return (
     <div
       role="radiogroup"
       aria-label="Quem está usando o app"
       className="flex items-center gap-1 rounded-full border-2 border-[#1E1B18] bg-[#F3EFE6] p-0.5 shadow-[2px_2px_0_#1E1B18]"
     >
-      {pessoas.map((pessoa) => {
+      {perfisIndividuais.map((pessoa) => {
         const ativo = pessoa.id === perfilAtivo;
         return (
           <button
